@@ -1,565 +1,593 @@
-import { useState, useEffect } from "react";
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Locale Manager</title>
+  
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    /* Rimuove i margini bianchi e imposta lo sfondo scuro */
+    body { margin: 0; padding: 0; background-color: #0a0a0f; -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
 
-// ─── STORAGE ─────────────────────────────────────────────────────────────────
-const STORAGE_KEY    = "gestionale_locale_v1";
-const COUNTER_KEY    = "gestionale_locale_counter_v1";
-const loadData       = () => { try { const r = localStorage.getItem(STORAGE_KEY);    return r ? JSON.parse(r) : []; } catch { return []; } };
-const saveData       = (d) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch {} };
-const loadCounter    = () => { try { const r = localStorage.getItem(COUNTER_KEY);   return r ? parseInt(r,10) : 0; } catch { return 0; } };
-const saveCounter    = (n) => { try { localStorage.setItem(COUNTER_KEY, String(n)); } catch {} };
+  <script type="text/babel">
+    const { useState, useEffect } = React;
 
-// ─── UTILS ────────────────────────────────────────────────────────────────────
-const fmt = (iso) => {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return d.toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
-};
-const toDateKey = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-};
-const todayKey = () => toDateKey(new Date().toISOString());
-const durMin = (a,b) => (!a||!b) ? null : Math.round((new Date(b)-new Date(a))/60000);
-const parseImporto = (s) => { const v = parseFloat(String(s).replace(",",".")); return isNaN(v)||v<0 ? null : v; };
+    // ─── STORAGE ─────────────────────────────────────────────────────────────────
+    const STORAGE_KEY    = "gestionale_locale_v1";
+    const COUNTER_KEY    = "gestionale_locale_counter_v1";
+    const loadData       = () => { try { const r = localStorage.getItem(STORAGE_KEY);    return r ? JSON.parse(r) : []; } catch { return []; } };
+    const saveData       = (d) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch {} };
+    const loadCounter    = () => { try { const r = localStorage.getItem(COUNTER_KEY);   return r ? parseInt(r,10) : 0; } catch { return 0; } };
+    const saveCounter    = (n) => { try { localStorage.setItem(COUNTER_KEY, String(n)); } catch {} };
 
-const exportCSV = (records) => {
-  const header = "ID,Nome/Nota,Ingresso,Importo Ingresso (EUR),Uscita,Extra Drink (EUR),Totale (EUR),Stato,Durata (min)";
-  const rows = records.map(r => {
-    const tot = (r.importoIngresso||0) + (r.importoUscita||0);
-    return `${r.id},"${r.nota||""}","${fmt(r.entrata)}","${r.importoIngresso??""}","${fmt(r.uscita)}","${r.importoUscita??""}","${tot.toFixed(2)}","${r.stato}","${durMin(r.entrata,r.uscita)??""}"`; 
-  });
-  const csv = [header,...rows].join("\n");
-  const blob = new Blob([csv],{type:"text/csv;charset=utf-8;"});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href=url; a.download=`storico_${todayKey()}.csv`; a.click();
-  URL.revokeObjectURL(url);
-};
+    // ─── UTILS ────────────────────────────────────────────────────────────────────
+    const fmt = (iso) => {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return d.toLocaleString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    };
+    const toDateKey = (iso) => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    };
+    const todayKey = () => toDateKey(new Date().toISOString());
+    const durMin = (a,b) => (!a||!b) ? null : Math.round((new Date(b)-new Date(a))/60000);
+    const parseImporto = (s) => { const v = parseFloat(String(s).replace(",",".")); return isNaN(v)||v<0 ? null : v; };
 
-// ─── ROOT ─────────────────────────────────────────────────────────────────────
-export default function App() {
-  const [tab, setTab]             = useState("dashboard");
-  const [clienti, setClienti]     = useState(loadData);
-  const [counter, setCounter]     = useState(loadCounter);
-  const [toast, setToast]         = useState(null);
-  const [modal, setModal]         = useState(null);
+    const exportCSV = (records) => {
+      const header = "ID,Nome/Nota,Ingresso,Importo Ingresso (EUR),Uscita,Extra Drink (EUR),Totale (EUR),Stato,Durata (min)";
+      const rows = records.map(r => {
+        const tot = (r.importoIngresso||0) + (r.importoUscita||0);
+        return `${r.id},"${r.nota||""}","${fmt(r.entrata)}","${r.importoIngresso??""}","${fmt(r.uscita)}","${r.importoUscita??""}","${tot.toFixed(2)}","${r.stato}","${durMin(r.entrata,r.uscita)??""}"`; 
+      });
+      const csv = [header,...rows].join("\n");
+      const blob = new Blob([csv],{type:"text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href=url; a.download=`storico_${todayKey()}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    };
 
-  // Form ingresso
-  const [inNota, setInNota]       = useState("");
-  const [inImporto, setInImporto] = useState("");
+    // ─── ROOT ─────────────────────────────────────────────────────────────────────
+    function App() {
+      const [tab, setTab]             = useState("dashboard");
+      const [clienti, setClienti]     = useState(loadData);
+      const [counter, setCounter]     = useState(loadCounter);
+      const [toast, setToast]         = useState(null);
+      const [modal, setModal]         = useState(null);
 
-  // Form uscita
-  const [outId, setOutId]         = useState("");
-  const [outExtra, setOutExtra]   = useState("");
-  const [outMsg, setOutMsg]       = useState(null);
+      // Form ingresso
+      const [inNota, setInNota]       = useState("");
+      const [inImporto, setInImporto] = useState("");
 
-  // Storico filtro
-  const [filtroData, setFiltroData] = useState("");
+      // Form uscita
+      const [outId, setOutId]         = useState("");
+      const [outExtra, setOutExtra]   = useState("");
+      const [outMsg, setOutMsg]       = useState(null);
 
-  useEffect(()=>{ saveData(clienti); },[clienti]);
-  useEffect(()=>{ saveCounter(counter); },[counter]);
+      // Storico filtro
+      const [filtroData, setFiltroData] = useState("");
 
-  const showToast = (msg, type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
+      useEffect(()=>{ saveData(clienti); },[clienti]);
+      useEffect(()=>{ saveCounter(counter); },[counter]);
 
-  // ── INGRESSO ───────────────────────────────────────────────────────────────
-  const registraIngresso = () => {
-    const imp = inImporto.trim() ? parseImporto(inImporto) : 0;
-    if (imp === null) { showToast("Importo ingresso non valido.","warn"); return; }
-    const id = counter + 1;
-    setClienti(prev => [{
-      id,
-      entrata:         new Date().toISOString(),
-      uscita:          null,
-      nota:            inNota.trim() || null,
-      importoIngresso: imp,
-      importoUscita:   null,
-      stato:           "presente",
-    }, ...prev]);
-    setCounter(id);
-    setInNota(""); setInImporto("");
-    showToast(`Cliente #${id} registrato${imp>0?` — Ingresso: €${imp.toFixed(2)}`:""}!`);
-  };
+      const showToast = (msg, type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
 
-  // ── USCITA ─────────────────────────────────────────────────────────────────
-  const registraUscita = () => {
-    const id = parseInt(outId,10);
-    if (isNaN(id)||id<=0)   { setOutMsg({t:"err",s:"Inserisci un numero cliente valido."}); return; }
-    const c = clienti.find(x=>x.id===id);
-    if (!c)                 { setOutMsg({t:"err",s:`Cliente #${id} non trovato.`}); return; }
-    if (c.stato==="uscito") { setOutMsg({t:"warn",s:`Cliente #${id} è già uscito.`}); return; }
-    const extra = outExtra.trim() ? parseImporto(outExtra) : 0;
-    if (extra===null)       { setOutMsg({t:"err",s:"Importo extra non valido (es. 8.00)."}); return; }
-    setClienti(prev=>prev.map(x=>
-      x.id===id ? {...x, uscita:new Date().toISOString(), importoUscita:extra, stato:"uscito"} : x
-    ));
-    const tot = (c.importoIngresso||0) + extra;
-    setOutMsg(null); setOutId(""); setOutExtra("");
-    showToast(`Cliente #${id} uscito — Totale: €${tot.toFixed(2)}`);
-  };
+      // ── INGRESSO ───────────────────────────────────────────────────────────────
+      const registraIngresso = () => {
+        const imp = inImporto.trim() ? parseImporto(inImporto) : 0;
+        if (imp === null) { showToast("Importo ingresso non valido.","warn"); return; }
+        const id = counter + 1;
+        setClienti(prev => [{
+          id,
+          entrata:         new Date().toISOString(),
+          uscita:          null,
+          nota:            inNota.trim() || null,
+          importoIngresso: imp,
+          importoUscita:   null,
+          stato:           "presente",
+        }, ...prev]);
+        setCounter(id);
+        setInNota(""); setInImporto("");
+        showToast(`Cliente #${id} registrato${imp>0?` — Ingresso: €${imp.toFixed(2)}`:""}!`);
+      };
 
-  // ── DATI ───────────────────────────────────────────────────────────────────
-  const presenti       = clienti.filter(c=>c.stato==="presente");
-  const oggi           = todayKey();
-  const usciti_oggi    = clienti.filter(c=>c.stato==="uscito" && toDateKey(c.entrata)===oggi);
-  const incasso_oggi   = usciti_oggi.reduce((s,c)=>(s+(c.importoIngresso||0)+(c.importoUscita||0)),0);
-  const clienti_oggi   = clienti.filter(c=>toDateKey(c.entrata)===oggi).length;
+      // ── USCITA ─────────────────────────────────────────────────────────────────
+      const registraUscita = () => {
+        const id = parseInt(outId,10);
+        if (isNaN(id)||id<=0)   { setOutMsg({t:"err",s:"Inserisci un numero cliente valido."}); return; }
+        const c = clienti.find(x=>x.id===id);
+        if (!c)                 { setOutMsg({t:"err",s:`Cliente #${id} non trovato.`}); return; }
+        if (c.stato==="uscito") { setOutMsg({t:"warn",s:`Cliente #${id} è già uscito.`}); return; }
+        const extra = outExtra.trim() ? parseImporto(outExtra) : 0;
+        if (extra===null)       { setOutMsg({t:"err",s:"Importo extra non valido (es. 8.00)."}); return; }
+        setClienti(prev=>prev.map(x=>
+          x.id===id ? {...x, uscita:new Date().toISOString(), importoUscita:extra, stato:"uscito"} : x
+        ));
+        const tot = (c.importoIngresso||0) + extra;
+        setOutMsg(null); setOutId(""); setOutExtra("");
+        showToast(`Cliente #${id} uscito — Totale: €${tot.toFixed(2)}`);
+      };
 
-  const storicoFiltrato = filtroData
-    ? clienti.filter(c=>toDateKey(c.entrata)===filtroData)
-    : clienti;
-  const incassoStorico = storicoFiltrato
-    .filter(c=>c.stato==="uscito")
-    .reduce((s,c)=>(s+(c.importoIngresso||0)+(c.importoUscita||0)),0);
+      // ── DATI ───────────────────────────────────────────────────────────────────
+      const presenti       = clienti.filter(c=>c.stato==="presente");
+      const oggi           = todayKey();
+      const usciti_oggi    = clienti.filter(c=>c.stato==="uscito" && toDateKey(c.entrata)===oggi);
+      const incasso_oggi   = usciti_oggi.reduce((s,c)=>(s+(c.importoIngresso||0)+(c.importoUscita||0)),0);
+      const clienti_oggi   = clienti.filter(c=>toDateKey(c.entrata)===oggi).length;
 
-  const previewCliente = (() => { const id=parseInt(outId,10); return isNaN(id)?null:clienti.find(x=>x.id===id)||null; })();
+      const storicoFiltrato = filtroData
+        ? clienti.filter(c=>toDateKey(c.entrata)===filtroData)
+        : clienti;
+      const incassoStorico = storicoFiltrato
+        .filter(c=>c.stato==="uscito")
+        .reduce((s,c)=>(s+(c.importoIngresso||0)+(c.importoUscita||0)),0);
 
-  // ── RENDER ─────────────────────────────────────────────────────────────────
-  return (
-    <div style={S.root}>
+      const previewCliente = (() => { const id=parseInt(outId,10); return isNaN(id)?null:clienti.find(x=>x.id===id)||null; })();
 
-      {/* ── HEADER ── */}
-      <header style={S.header}>
-        <div style={S.headerLeft}>
-          <span style={S.logo}>◈</span>
-          <div>
-            <div style={S.appName}>LOCALE MANAGER</div>
-            <div style={S.appSub}>Sistema di gestione accessi</div>
-          </div>
-        </div>
-        <div style={S.badge}>
-          <span style={S.badgeDot}/>
-          <span style={{fontSize:20,fontWeight:700,color:"#00e5a0"}}>{presenti.length}</span>
-          <span style={{fontSize:13,color:"#888"}}> presenti</span>
-        </div>
-      </header>
+      // ── RENDER ─────────────────────────────────────────────────────────────────
+      return (
+        <div style={S.root}>
 
-      {/* ── NAV ── */}
-      <nav style={S.nav}>
-        {[
-          {key:"dashboard",label:"Dashboard",icon:"⬡"},
-          {key:"ingresso", label:"Ingresso",  icon:"→"},
-          {key:"uscita",   label:"Uscita",    icon:"←"},
-          {key:"storico",  label:"Storico",   icon:"☰"},
-        ].map(t=>(
-          <button key={t.key}
-            style={{...S.navBtn,...(tab===t.key?S.navBtnActive:{})}}
-            onClick={()=>{setTab(t.key);setOutMsg(null);}}>
-            <span>{t.icon}</span><span>{t.label}</span>
-          </button>
-        ))}
-      </nav>
-
-      <main style={S.main}>
-
-        {/* ════════ DASHBOARD ════════ */}
-        {tab==="dashboard" && (
-          <div style={S.page}>
-            <h2 style={S.pageTitle}>Panoramica</h2>
-            <div style={S.statGrid}>
-              <StatCard label="Presenti ora"  value={presenti.length}              color="#00e5a0" icon="◈" />
-              <StatCard label="Clienti oggi"  value={clienti_oggi}                 color="#ffd166" icon="⬡" />
-              <StatCard
-                label="Incasso oggi"
-                value={`€ ${incasso_oggi.toFixed(2)}`}
-                color="#ff6b9d" icon="◇"
-                clickable onClick={()=>setModal({tipo:"incasso"})}
-              />
-              <StatCard label="Usciti totale" value={clienti.filter(c=>c.stato==="uscito").length} color="#a78bfa" icon="△" />
-            </div>
-
-            <h3 style={S.sectionTitle}>Clienti presenti ora</h3>
-            {presenti.length===0
-              ? <EmptyState msg="Nessun cliente presente al momento." />
-              : <ClientiTable rows={presenti} showIngresso />
-            }
-          </div>
-        )}
-
-        {/* ════════ INGRESSO ════════ */}
-        {tab==="ingresso" && (
-          <div style={S.page}>
-            <h2 style={S.pageTitle}>Nuovo Ingresso</h2>
-            <div style={S.card}>
-              <div style={S.nextIdBadge}>Prossimo numero: <strong>#{counter+1}</strong></div>
-
-              <label style={S.label}>Nome / Nota (opzionale)</label>
-              <input style={S.input} type="text" placeholder="es. Mario, Tavolo 5, VIP…"
-                value={inNota} onChange={e=>setInNota(e.target.value)} maxLength={60}/>
-
-              <label style={S.label}>Importo pagato all'ingresso (€)</label>
-              <div style={S.inputHint}>Lascia vuoto o metti 0 se non paga nulla ora</div>
-              <input style={S.input} type="text" placeholder="es. 10.00"
-                value={inImporto} onChange={e=>setInImporto(e.target.value)}
-                onKeyDown={e=>e.key==="Enter"&&registraIngresso()}/>
-
-              <button style={S.btnPrimary} onClick={registraIngresso}>
-                <span style={{fontSize:22}}>→</span> Registra Ingresso
-              </button>
-            </div>
-
-            <h3 style={S.sectionTitle}>Clienti presenti ({presenti.length})</h3>
-            {presenti.length===0 ? <EmptyState msg="Nessun cliente presente." /> : <ClientiTable rows={presenti} showIngresso />}
-          </div>
-        )}
-
-        {/* ════════ USCITA ════════ */}
-        {tab==="uscita" && (
-          <div style={S.page}>
-            <h2 style={S.pageTitle}>Registra Uscita</h2>
-            <div style={S.card}>
-              <label style={S.label}>Numero cliente</label>
-              <input style={S.input} type="number" min="1" placeholder="es. 42"
-                value={outId} onChange={e=>{setOutId(e.target.value);setOutMsg(null);}}/>
-
-              {/* ── ANTEPRIMA con riepilogo importi ── */}
-              {previewCliente && (
-                <div style={S.preview}>
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                    <span style={S.previewId}>#{previewCliente.id}</span>
-                    <span style={{
-                      ...S.statoPill,
-                      background: previewCliente.stato==="presente"?"#00e5a018":"#ff6b9d18",
-                      color:      previewCliente.stato==="presente"?"#00e5a0":"#ff6b9d",
-                      border:`1px solid ${previewCliente.stato==="presente"?"#00e5a040":"#ff6b9d40"}`,
-                    }}>
-                      {previewCliente.stato==="presente"?"● Presente":"✕ Già uscito"}
-                    </span>
-                  </div>
-                  {previewCliente.nota && <span style={{color:"#bbb"}}>👤 {previewCliente.nota}</span>}
-                  <span style={{color:"#666",fontSize:12}}>Entrato: {fmt(previewCliente.entrata)}</span>
-
-                  {/* riquadro importi */}
-                  <div style={S.importiBox}>
-                    <div style={S.importiRow}>
-                      <span style={S.importiLabel}>Pagato all'ingresso</span>
-                      <span style={{...S.importiVal,color:"#ffd166"}}>
-                        {(previewCliente.importoIngresso||0)>0?`€ ${previewCliente.importoIngresso.toFixed(2)}`:"€ 0.00"}
-                      </span>
-                    </div>
-                    <div style={S.importiRow}>
-                      <span style={S.importiLabel}>Extra drink (stai inserendo)</span>
-                      <span style={{...S.importiVal,color:"#a78bfa"}}>
-                        {outExtra.trim()?`€ ${(parseImporto(outExtra)||0).toFixed(2)}`:"€ 0.00"}
-                      </span>
-                    </div>
-                    <div style={{...S.importiRow,borderTop:"1px solid #2a2a40",paddingTop:10,marginTop:4}}>
-                      <span style={{...S.importiLabel,color:"#ccc",fontWeight:700}}>TOTALE</span>
-                      <span style={{...S.importiVal,color:"#fff",fontSize:19}}>
-                        € {((previewCliente.importoIngresso||0)+(parseImporto(outExtra)||0)).toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <label style={S.label}>Extra drink / consumazioni aggiuntive (€)</label>
-              <div style={S.inputHint}>Lascia vuoto o metti 0 se non c'è altro da pagare</div>
-              <input style={S.input} type="text" placeholder="es. 8.00"
-                value={outExtra} onChange={e=>setOutExtra(e.target.value)}
-                onKeyDown={e=>e.key==="Enter"&&registraUscita()}/>
-
-              {outMsg && (
-                <div style={{...S.msgBox,...(outMsg.t==="err"?S.msgErr:S.msgWarn)}}>
-                  {outMsg.s}
-                </div>
-              )}
-
-              <button style={S.btnDanger} onClick={registraUscita}>
-                <span style={{fontSize:22}}>←</span> Conferma Uscita
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ════════ STORICO ════════ */}
-        {tab==="storico" && (
-          <div style={S.page}>
-            <div style={S.storicoHeader}>
-              <h2 style={{...S.pageTitle,margin:0}}>Storico</h2>
-              <div style={S.storicoActions}>
-                <input style={{...S.input,margin:0,width:160}} type="date"
-                  value={filtroData} onChange={e=>setFiltroData(e.target.value)}/>
-                {filtroData&&<button style={S.btnOutline} onClick={()=>setFiltroData("")}>✕ Rimuovi filtro</button>}
-                <button style={S.btnOutline} onClick={()=>exportCSV(storicoFiltrato)}>↓ CSV</button>
-              </div>
-            </div>
-
-            <div style={S.summaryRow}>
-              <SummaryChip label="Record"   value={storicoFiltrato.length} />
-              <SummaryChip label="Usciti"   value={storicoFiltrato.filter(c=>c.stato==="uscito").length} />
-              <SummaryChip label="Presenti" value={storicoFiltrato.filter(c=>c.stato==="presente").length} />
-              <SummaryChip label="Incasso"  value={`€ ${incassoStorico.toFixed(2)}`} accent />
-            </div>
-
-            {storicoFiltrato.length===0
-              ? <EmptyState msg="Nessun record trovato." />
-              : (
-                <div style={S.tableWrap}>
-                  <table style={S.table}>
-                    <thead>
-                      <tr>
-                        <Th>#</Th><Th>Nome/Nota</Th><Th>Ingresso</Th>
-                        <Th>€ Entrata</Th><Th>Uscita</Th><Th>€ Extra</Th>
-                        <Th>Totale</Th><Th>Stato</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {storicoFiltrato.map(c=>{
-                        const tot=(c.importoIngresso||0)+(c.importoUscita||0);
-                        return (
-                          <tr key={c.id} style={S.tr}>
-                            <td style={{...S.td,...S.idCell}}>#{c.id}</td>
-                            <td style={{...S.td,color:"#aaa"}}>{c.nota||"—"}</td>
-                            <td style={S.td}>{fmt(c.entrata)}</td>
-                            <td style={{...S.td,color:"#ffd166"}}>
-                              {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
-                            </td>
-                            <td style={S.td}>{fmt(c.uscita)}</td>
-                            <td style={{...S.td,color:"#a78bfa"}}>
-                              {(c.importoUscita||0)>0?`€ ${c.importoUscita.toFixed(2)}`:"—"}
-                            </td>
-                            <td style={{...S.td,fontWeight:700,color:"#00e5a0"}}>
-                              {c.stato==="uscito"?`€ ${tot.toFixed(2)}`:"—"}
-                            </td>
-                            <td style={S.td}>
-                              <span style={{
-                                ...S.statoPill,
-                                background:c.stato==="presente"?"#00e5a018":"#ffffff08",
-                                color:c.stato==="presente"?"#00e5a0":"#777",
-                                border:`1px solid ${c.stato==="presente"?"#00e5a040":"#2a2a40"}`,
-                              }}>
-                                {c.stato==="presente"?"● Presente":"✓ Uscito"}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )
-            }
-          </div>
-        )}
-      </main>
-
-      {/* ════════ MODAL INCASSO OGGI ════════ */}
-      {modal?.tipo==="incasso" && (
-        <div style={S.overlay} onClick={()=>setModal(null)}>
-          <div style={S.modalBox} onClick={e=>e.stopPropagation()}>
-            <div style={S.modalHeader}>
+          {/* ── HEADER ── */}
+          <header style={S.header}>
+            <div style={S.headerLeft}>
+              <span style={S.logo}>◈</span>
               <div>
-                <div style={S.modalTitle}>◇ Incasso Oggi</div>
-                <div style={S.modalSub}>
-                  {new Date().toLocaleDateString("it-IT",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}
+                <div style={S.appName}>LOCALE MANAGER</div>
+                <div style={S.appSub}>Sistema di gestione accessi</div>
+              </div>
+            </div>
+            <div style={S.badge}>
+              <span style={S.badgeDot}/>
+              <span style={{fontSize:20,fontWeight:700,color:"#00e5a0"}}>{presenti.length}</span>
+              <span style={{fontSize:13,color:"#888"}}> presenti</span>
+            </div>
+          </header>
+
+          {/* ── NAV ── */}
+          <nav style={S.nav}>
+            {[
+              {key:"dashboard",label:"Dashboard",icon:"⬡"},
+              {key:"ingresso", label:"Ingresso",  icon:"→"},
+              {key:"uscita",   label:"Uscita",    icon:"←"},
+              {key:"storico",  label:"Storico",   icon:"☰"},
+            ].map(t=>(
+              <button key={t.key}
+                style={{...S.navBtn,...(tab===t.key?S.navBtnActive:{})}}
+                onClick={()=>{setTab(t.key);setOutMsg(null);}}>
+                <span>{t.icon}</span><span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <main style={S.main}>
+
+            {/* ════════ DASHBOARD ════════ */}
+            {tab==="dashboard" && (
+              <div style={S.page}>
+                <h2 style={S.pageTitle}>Panoramica</h2>
+                <div style={S.statGrid}>
+                  <StatCard label="Presenti ora"  value={presenti.length}              color="#00e5a0" icon="◈" />
+                  <StatCard label="Clienti oggi"  value={clienti_oggi}                 color="#ffd166" icon="⬡" />
+                  <StatCard
+                    label="Incasso oggi"
+                    value={`€ ${incasso_oggi.toFixed(2)}`}
+                    color="#ff6b9d" icon="◇"
+                    clickable onClick={()=>setModal({tipo:"incasso"})}
+                  />
+                  <StatCard label="Usciti totale" value={clienti.filter(c=>c.stato==="uscito").length} color="#a78bfa" icon="△" />
+                </div>
+
+                <h3 style={S.sectionTitle}>Clienti presenti ora</h3>
+                {presenti.length===0
+                  ? <EmptyState msg="Nessun cliente presente al momento." />
+                  : <ClientiTable rows={presenti} showIngresso />
+                }
+              </div>
+            )}
+
+            {/* ════════ INGRESSO ════════ */}
+            {tab==="ingresso" && (
+              <div style={S.page}>
+                <h2 style={S.pageTitle}>Nuovo Ingresso</h2>
+                <div style={S.card}>
+                  <div style={S.nextIdBadge}>Prossimo numero: <strong>#{counter+1}</strong></div>
+
+                  <label style={S.label}>Nome / Nota (opzionale)</label>
+                  <input style={S.input} type="text" placeholder="es. Mario, Tavolo 5, VIP…"
+                    value={inNota} onChange={e=>setInNota(e.target.value)} maxLength={60}/>
+
+                  <label style={S.label}>Importo pagato all'ingresso (€)</label>
+                  <div style={S.inputHint}>Lascia vuoto o metti 0 se non paga nulla ora</div>
+                  <input style={S.input} type="text" placeholder="es. 10.00"
+                    value={inImporto} onChange={e=>setInImporto(e.target.value)}
+                    onKeyDown={e=>e.key==="Enter"&&registraIngresso()}/>
+
+                  <button style={S.btnPrimary} onClick={registraIngresso}>
+                    <span style={{fontSize:22}}>→</span> Registra Ingresso
+                  </button>
+                </div>
+
+                <h3 style={S.sectionTitle}>Clienti presenti ({presenti.length})</h3>
+                {presenti.length===0 ? <EmptyState msg="Nessun cliente presente." /> : <ClientiTable rows={presenti} showIngresso />}
+              </div>
+            )}
+
+            {/* ════════ USCITA ════════ */}
+            {tab==="uscita" && (
+              <div style={S.page}>
+                <h2 style={S.pageTitle}>Registra Uscita</h2>
+                <div style={S.card}>
+                  <label style={S.label}>Numero cliente</label>
+                  <input style={S.input} type="number" min="1" placeholder="es. 42"
+                    value={outId} onChange={e=>{setOutId(e.target.value);setOutMsg(null);}}/>
+
+                  {/* ── ANTEPRIMA con riepilogo importi ── */}
+                  {previewCliente && (
+                    <div style={S.preview}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                        <span style={S.previewId}>#{previewCliente.id}</span>
+                        <span style={{
+                          ...S.statoPill,
+                          background: previewCliente.stato==="presente"?"#00e5a018":"#ff6b9d18",
+                          color:      previewCliente.stato==="presente"?"#00e5a0":"#ff6b9d",
+                          border:`1px solid ${previewCliente.stato==="presente"?"#00e5a040":"#ff6b9d40"}`,
+                        }}>
+                          {previewCliente.stato==="presente"?"● Presente":"✕ Già uscito"}
+                        </span>
+                      </div>
+                      {previewCliente.nota && <span style={{color:"#bbb"}}>👤 {previewCliente.nota}</span>}
+                      <span style={{color:"#666",fontSize:12}}>Entrato: {fmt(previewCliente.entrata)}</span>
+
+                      {/* riquadro importi */}
+                      <div style={S.importiBox}>
+                        <div style={S.importiRow}>
+                          <span style={S.importiLabel}>Pagato all'ingresso</span>
+                          <span style={{...S.importiVal,color:"#ffd166"}}>
+                            {(previewCliente.importoIngresso||0)>0?`€ ${previewCliente.importoIngresso.toFixed(2)}`:"€ 0.00"}
+                          </span>
+                        </div>
+                        <div style={S.importiRow}>
+                          <span style={S.importiLabel}>Extra drink (stai inserendo)</span>
+                          <span style={{...S.importiVal,color:"#a78bfa"}}>
+                            {outExtra.trim()?`€ ${(parseImporto(outExtra)||0).toFixed(2)}`:"€ 0.00"}
+                          </span>
+                        </div>
+                        <div style={{...S.importiRow,borderTop:"1px solid #2a2a40",paddingTop:10,marginTop:4}}>
+                          <span style={{...S.importiLabel,color:"#ccc",fontWeight:700}}>TOTALE</span>
+                          <span style={{...S.importiVal,color:"#fff",fontSize:19}}>
+                            € {((previewCliente.importoIngresso||0)+(parseImporto(outExtra)||0)).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <label style={S.label}>Extra drink / consumazioni aggiuntive (€)</label>
+                  <div style={S.inputHint}>Lascia vuoto o metti 0 se non c'è altro da pagare</div>
+                  <input style={S.input} type="text" placeholder="es. 8.00"
+                    value={outExtra} onChange={e=>setOutExtra(e.target.value)}
+                    onKeyDown={e=>e.key==="Enter"&&registraUscita()}/>
+
+                  {outMsg && (
+                    <div style={{...S.msgBox,...(outMsg.t==="err"?S.msgErr:S.msgWarn)}}>
+                      {outMsg.s}
+                    </div>
+                  )}
+
+                  <button style={S.btnDanger} onClick={registraUscita}>
+                    <span style={{fontSize:22}}>←</span> Conferma Uscita
+                  </button>
                 </div>
               </div>
-              <button style={S.modalClose} onClick={()=>setModal(null)}>✕</button>
-            </div>
+            )}
 
-            {/* totale banner */}
-            <div style={S.modalTotalBanner}>
-              <span style={S.modalTotalLabel}>Totale incassato</span>
-              <span style={S.modalTotalVal}>€ {incasso_oggi.toFixed(2)}</span>
-            </div>
-
-            {/* mini stats */}
-            <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
-              <SummaryChip label="Clienti usciti oggi" value={usciti_oggi.length} />
-              <SummaryChip label="Da ingresso" value={`€ ${usciti_oggi.reduce((s,c)=>s+(c.importoIngresso||0),0).toFixed(2)}`} />
-              <SummaryChip label="Da extra drink" value={`€ ${usciti_oggi.reduce((s,c)=>s+(c.importoUscita||0),0).toFixed(2)}`} accent />
-            </div>
-
-            {usciti_oggi.length===0
-              ? <EmptyState msg="Nessun cliente uscito oggi." />
-              : (
-                <div style={{...S.tableWrap,border:"1px solid #2a2a40"}}>
-                  <table style={S.table}>
-                    <thead>
-                      <tr>
-                        <Th>#</Th><Th>Nome/Nota</Th><Th>Entrata</Th><Th>Uscita</Th>
-                        <Th>€ Ingresso</Th><Th>€ Extra</Th><Th>Totale</Th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {usciti_oggi.map(c=>{
-                        const tot=(c.importoIngresso||0)+(c.importoUscita||0);
-                        return (
-                          <tr key={c.id} style={S.tr}>
-                            <td style={{...S.td,...S.idCell}}>#{c.id}</td>
-                            <td style={{...S.td,color:"#aaa"}}>{c.nota||"—"}</td>
-                            <td style={S.td}>{fmt(c.entrata)}</td>
-                            <td style={S.td}>{fmt(c.uscita)}</td>
-                            <td style={{...S.td,color:"#ffd166"}}>
-                              {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
-                            </td>
-                            <td style={{...S.td,color:"#a78bfa"}}>
-                              {(c.importoUscita||0)>0?`€ ${c.importoUscita.toFixed(2)}`:"—"}
-                            </td>
-                            <td style={{...S.td,fontWeight:700,color:"#00e5a0"}}>
-                              € {tot.toFixed(2)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+            {/* ════════ STORICO ════════ */}
+            {tab==="storico" && (
+              <div style={S.page}>
+                <div style={S.storicoHeader}>
+                  <h2 style={{...S.pageTitle,margin:0}}>Storico</h2>
+                  <div style={S.storicoActions}>
+                    <input style={{...S.input,margin:0,width:160}} type="date"
+                      value={filtroData} onChange={e=>setFiltroData(e.target.value)}/>
+                    {filtroData&&<button style={S.btnOutline} onClick={()=>setFiltroData("")}>✕ Rimuovi filtro</button>}
+                    <button style={S.btnOutline} onClick={()=>exportCSV(storicoFiltrato)}>↓ CSV</button>
+                  </div>
                 </div>
-              )
-            }
 
-            <button style={{...S.btnOutline,alignSelf:"flex-end"}} onClick={()=>setModal(null)}>Chiudi</button>
+                <div style={S.summaryRow}>
+                  <SummaryChip label="Record"   value={storicoFiltrato.length} />
+                  <SummaryChip label="Usciti"   value={storicoFiltrato.filter(c=>c.stato==="uscito").length} />
+                  <SummaryChip label="Presenti" value={storicoFiltrato.filter(c=>c.stato==="presente").length} />
+                  <SummaryChip label="Incasso"  value={`€ ${incassoStorico.toFixed(2)}`} accent />
+                </div>
+
+                {storicoFiltrato.length===0
+                  ? <EmptyState msg="Nessun record trovato." />
+                  : (
+                    <div style={S.tableWrap}>
+                      <table style={S.table}>
+                        <thead>
+                          <tr>
+                            <Th>#</Th><Th>Nome/Nota</Th><Th>Ingresso</Th>
+                            <Th>€ Entrata</Th><Th>Uscita</Th><Th>€ Extra</Th>
+                            <Th>Totale</Th><Th>Stato</Th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {storicoFiltrato.map(c=>{
+                            const tot=(c.importoIngresso||0)+(c.importoUscita||0);
+                            return (
+                              <tr key={c.id} style={S.tr}>
+                                <td style={{...S.td,...S.idCell}}>#{c.id}</td>
+                                <td style={{...S.td,color:"#aaa"}}>{c.nota||"—"}</td>
+                                <td style={S.td}>{fmt(c.entrata)}</td>
+                                <td style={{...S.td,color:"#ffd166"}}>
+                                  {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
+                                </td>
+                                <td style={S.td}>{fmt(c.uscita)}</td>
+                                <td style={{...S.td,color:"#a78bfa"}}>
+                                  {(c.importoUscita||0)>0?`€ ${c.importoUscita.toFixed(2)}`:"—"}
+                                </td>
+                                <td style={{...S.td,fontWeight:700,color:"#00e5a0"}}>
+                                  {c.stato==="uscito"?`€ ${tot.toFixed(2)}`:"—"}
+                                </td>
+                                <td style={S.td}>
+                                  <span style={{
+                                    ...S.statoPill,
+                                    background:c.stato==="presente"?"#00e5a018":"#ffffff08",
+                                    color:c.stato==="presente"?"#00e5a0":"#777",
+                                    border:`1px solid ${c.stato==="presente"?"#00e5a040":"#2a2a40"}`,
+                                  }}>
+                                    {c.stato==="presente"?"● Presente":"✓ Uscito"}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                }
+              </div>
+            )}
+          </main>
+
+          {/* ════════ MODAL INCASSO OGGI ════════ */}
+          {modal?.tipo==="incasso" && (
+            <div style={S.overlay} onClick={()=>setModal(null)}>
+              <div style={S.modalBox} onClick={e=>e.stopPropagation()}>
+                <div style={S.modalHeader}>
+                  <div>
+                    <div style={S.modalTitle}>◇ Incasso Oggi</div>
+                    <div style={S.modalSub}>
+                      {new Date().toLocaleDateString("it-IT",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}
+                    </div>
+                  </div>
+                  <button style={S.modalClose} onClick={()=>setModal(null)}>✕</button>
+                </div>
+
+                {/* totale banner */}
+                <div style={S.modalTotalBanner}>
+                  <span style={S.modalTotalLabel}>Totale incassato</span>
+                  <span style={S.modalTotalVal}>€ {incasso_oggi.toFixed(2)}</span>
+                </div>
+
+                {/* mini stats */}
+                <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
+                  <SummaryChip label="Clienti usciti oggi" value={usciti_oggi.length} />
+                  <SummaryChip label="Da ingresso" value={`€ ${usciti_oggi.reduce((s,c)=>s+(c.importoIngresso||0),0).toFixed(2)}`} />
+                  <SummaryChip label="Da extra drink" value={`€ ${usciti_oggi.reduce((s,c)=>s+(c.importoUscita||0),0).toFixed(2)}`} accent />
+                </div>
+
+                {usciti_oggi.length===0
+                  ? <EmptyState msg="Nessun cliente uscito oggi." />
+                  : (
+                    <div style={{...S.tableWrap,border:"1px solid #2a2a40"}}>
+                      <table style={S.table}>
+                        <thead>
+                          <tr>
+                            <Th>#</Th><Th>Nome/Nota</Th><Th>Entrata</Th><Th>Uscita</Th>
+                            <Th>€ Ingresso</Th><Th>€ Extra</Th><Th>Totale</Th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {usciti_oggi.map(c=>{
+                            const tot=(c.importoIngresso||0)+(c.importoUscita||0);
+                            return (
+                              <tr key={c.id} style={S.tr}>
+                                <td style={{...S.td,...S.idCell}}>#{c.id}</td>
+                                <td style={{...S.td,color:"#aaa"}}>{c.nota||"—"}</td>
+                                <td style={S.td}>{fmt(c.entrata)}</td>
+                                <td style={S.td}>{fmt(c.uscita)}</td>
+                                <td style={{...S.td,color:"#ffd166"}}>
+                                  {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
+                                </td>
+                                <td style={{...S.td,color:"#a78bfa"}}>
+                                  {(c.importoUscita||0)>0?`€ ${c.importoUscita.toFixed(2)}`:"—"}
+                                </td>
+                                <td style={{...S.td,fontWeight:700,color:"#00e5a0"}}>
+                                  € {tot.toFixed(2)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                }
+
+                <button style={{...S.btnOutline,alignSelf:"flex-end"}} onClick={()=>setModal(null)}>Chiudi</button>
+              </div>
+            </div>
+          )}
+
+          {/* TOAST */}
+          {toast && (
+            <div style={{...S.toast,...(toast.type==="ok"?S.toastOk:S.toastWarn)}}>
+              {toast.type==="ok"?"✓":"⚠"} {toast.msg}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ─── SUB-COMPONENTS ──────────────────────────────────────────────────────────
+
+    function ClientiTable({rows, showIngresso}) {
+      return (
+        <div style={S.tableWrap}>
+          <table style={S.table}>
+            <thead>
+              <tr>
+                <Th>#</Th><Th>Nome/Nota</Th><Th>Ingresso</Th>
+                {showIngresso && <Th>€ Ingresso</Th>}
+                <Th>Tempo</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(c=>(
+                <tr key={c.id} style={S.tr}>
+                  <td style={{...S.td,...S.idCell}}>#{c.id}</td>
+                  <td style={{...S.td,color:"#ccc"}}>{c.nota||"—"}</td>
+                  <td style={S.td}>{fmt(c.entrata)}</td>
+                  {showIngresso && (
+                    <td style={{...S.td,color:"#ffd166",fontWeight:700}}>
+                      {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
+                    </td>
+                  )}
+                  <td style={S.td}><Elapsed from={c.entrata}/></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    function Elapsed({from}) {
+      const [now,setNow]=useState(Date.now());
+      useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(t);},[]);
+      const min=Math.round((now-new Date(from))/60000);
+      if(min<60) return <span style={{color:"#ffd166"}}>{min} min</span>;
+      return <span style={{color:"#ff6b9d"}}>{Math.floor(min/60)}h {min%60}min</span>;
+    }
+
+    function StatCard({label,value,color,icon,clickable,onClick}) {
+      const [hover,setHover]=useState(false);
+      return (
+        <div
+          style={{
+            ...S.statCard,
+            borderTop:`3px solid ${color}`,
+            cursor:clickable?"pointer":"default",
+            transform:hover&&clickable?"translateY(-3px)":"none",
+            boxShadow:hover&&clickable?`0 8px 24px ${color}30`:"none",
+            transition:"all .2s",
+          }}
+          onClick={clickable?onClick:undefined}
+          onMouseEnter={()=>setHover(true)}
+          onMouseLeave={()=>setHover(false)}
+        >
+          <div style={{fontSize:20,color}}>{icon}</div>
+          <div style={{fontSize:28,fontWeight:700,lineHeight:1,color}}>{value}</div>
+          <div style={{fontSize:12,color:"#555",letterSpacing:2}}>
+            {label}
+            {clickable&&<span style={{color,fontSize:10,marginLeft:6,opacity:.8}}>↗️ clicca</span>}
           </div>
         </div>
-      )}
+      );
+    }
 
-      {/* TOAST */}
-      {toast && (
-        <div style={{...S.toast,...(toast.type==="ok"?S.toastOk:S.toastWarn)}}>
-          {toast.type==="ok"?"✓":"⚠"} {toast.msg}
+    function SummaryChip({label,value,accent}) {
+      return (
+        <div style={{...S.summaryChip,...(accent?S.summaryChipAccent:{})}}>
+          <span style={{fontSize:11,color:"#555",letterSpacing:2}}>{label}</span>
+          <span style={{fontSize:20,fontWeight:700,color:"#e8e8f0"}}>{value}</span>
         </div>
-      )}
-    </div>
-  );
-}
+      );
+    }
+    function Th({children}) { return <th style={S.th}>{children}</th>; }
+    function EmptyState({msg}) { return <div style={S.emptyState}>{msg}</div>; }
 
-// ─── SUB-COMPONENTS ──────────────────────────────────────────────────────────
+    // ─── STYLES ───────────────────────────────────────────────────────────────────
+    const S = {
+      root:{ minHeight:"100vh", background:"#0a0a0f", color:"#e8e8f0", fontFamily:"'DM Mono','Courier New',monospace", display:"flex", flexDirection:"column" },
+      header:{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 28px", borderBottom:"1px solid #1e1e2e", background:"#0d0d18" },
+      headerLeft:{ display:"flex", alignItems:"center", gap:14 },
+      logo:{ fontSize:32, color:"#00e5a0" },
+      appName:{ fontSize:18, fontWeight:700, letterSpacing:4 },
+      appSub:{ fontSize:11, color:"#555", letterSpacing:2, marginTop:2 },
+      badge:{ display:"flex", alignItems:"center", gap:6, background:"#00e5a015", border:"1px solid #00e5a030", borderRadius:20, padding:"6px 14px" },
+      badgeDot:{ width:8, height:8, borderRadius:"50%", background:"#00e5a0", boxShadow:"0 0 6px #00e5a0", display:"inline-block" },
+      nav:{ display:"flex", background:"#0d0d18", borderBottom:"1px solid #1e1e2e", padding:"0 20px", gap:4 },
+      navBtn:{ background:"none", border:"none", color:"#555", padding:"14px 20px", cursor:"pointer", fontSize:13, letterSpacing:2, fontFamily:"inherit", display:"flex", alignItems:"center", gap:8, borderBottom:"2px solid transparent", transition:"all .2s" },
+      navBtnActive:{ color:"#00e5a0", borderBottom:"2px solid #00e5a0" },
+      main:{ flex:1, padding:"28px", maxWidth:1100, margin:"0 auto", width:"100%", boxSizing:"border-box" },
+      page:{ display:"flex", flexDirection:"column", gap:24 },
+      pageTitle:{ fontSize:22, fontWeight:700, letterSpacing:3, margin:0 },
+      sectionTitle:{ fontSize:13, letterSpacing:3, color:"#555", textTransform:"uppercase" },
+      statGrid:{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))", gap:16 },
+      statCard:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:8, padding:"20px 18px", display:"flex", flexDirection:"column", gap:6 },
+      card:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:8, padding:"28px", display:"flex", flexDirection:"column", gap:14, maxWidth:480 },
+      nextIdBadge:{ background:"#00e5a010", border:"1px solid #00e5a030", borderRadius:4, padding:"10px 16px", fontSize:15, color:"#00e5a0", letterSpacing:1 },
+      label:{ fontSize:12, color:"#666", letterSpacing:2, marginBottom:-4 },
+      inputHint:{ fontSize:11, color:"#444", marginTop:-8 },
+      input:{ background:"#13131f", border:"1px solid #2a2a40", borderRadius:4, color:"#e8e8f0", padding:"11px 14px", fontSize:15, fontFamily:"inherit", outline:"none", width:"100%", boxSizing:"border-box" },
+      btnPrimary:{ background:"#00e5a0", color:"#0a0a0f", border:"none", borderRadius:4, padding:"13px 20px", fontSize:15, fontWeight:700, letterSpacing:2, cursor:"pointer", fontFamily:"inherit", display:"flex", alignItems:"center", gap:10, justifyContent:"center", marginTop:6 },
+      btnDanger:{ background:"#ff6b9d", color:"#0a0a0f", border:"none", borderRadius:4, padding:"13px 20px", fontSize:15, fontWeight:700, letterSpacing:2, cursor:"pointer", fontFamily:"inherit", display:"flex", alignItems:"center", gap:10, justifyContent:"center", marginTop:6 },
+      btnOutline:{ background:"none", border:"1px solid #2a2a40", color:"#aaa", borderRadius:4, padding:"8px 14px", fontSize:12, letterSpacing:1, cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap" },
+      msgBox:{ borderRadius:4, padding:"10px 14px", fontSize:13, border:"1px solid" },
+      msgErr:{ background:"#ff6b9d15", borderColor:"#ff6b9d40", color:"#ff6b9d" },
+      msgWarn:{ background:"#ffd16615", borderColor:"#ffd16640", color:"#ffd166" },
+      preview:{ background:"#13131f", border:"1px solid #2a2a40", borderRadius:6, padding:"16px", display:"flex", flexDirection:"column", gap:8, fontSize:13 },
+      previewId:{ fontSize:20, fontWeight:700, letterSpacing:1 },
+      importiBox:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:4, padding:"12px 14px", display:"flex", flexDirection:"column", gap:10, marginTop:4 },
+      importiRow:{ display:"flex", justifyContent:"space-between", alignItems:"center" },
+      importiLabel:{ fontSize:11, color:"#555", letterSpacing:1 },
+      importiVal:{ fontSize:15, fontWeight:700 },
+      storicoHeader:{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 },
+      storicoActions:{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" },
+      summaryRow:{ display:"flex", gap:12, flexWrap:"wrap" },
+      summaryChip:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:4, padding:"10px 16px", display:"flex", flexDirection:"column", gap:2 },
+      summaryChipAccent:{ background:"#00e5a010", borderColor:"#00e5a030" },
+      tableWrap:{ overflowX:"auto", border:"1px solid #1e1e2e", borderRadius:8, background:"#0d0d18" },
+      table:{ width:"100%", borderCollapse:"collapse", fontSize:13 },
+      th:{ padding:"12px 16px", textAlign:"left", color:"#555", letterSpacing:2, fontSize:11, borderBottom:"1px solid #1e1e2e", fontWeight:500 },
+      tr:{ borderBottom:"1px solid #13131f" },
+      td:{ padding:"11px 16px", color:"#ccc" },
+      idCell:{ fontWeight:700, color:"#e8e8f0", letterSpacing:1 },
+      statoPill:{ borderRadius:20, padding:"3px 10px", fontSize:11, letterSpacing:1 },
+      emptyState:{ textAlign:"center", padding:"48px", color:"#333", letterSpacing:2, fontSize:13 },
+      overlay:{ position:"fixed", inset:0, background:"#000000cc", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, padding:20 },
+      modalBox:{ background:"#0d0d18", border:"1px solid #2a2a40", borderRadius:10, width:"100%", maxWidth:740, maxHeight:"88vh", overflowY:"auto", padding:28, display:"flex", flexDirection:"column", gap:20 },
+      modalHeader:{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" },
+      modalTitle:{ fontSize:20, fontWeight:700, letterSpacing:3, color:"#ff6b9d" },
+      modalSub:{ fontSize:12, color:"#555", marginTop:4, letterSpacing:1 },
+      modalClose:{ background:"none", border:"1px solid #333", color:"#888", borderRadius:4, width:32, height:32, cursor:"pointer", fontSize:14, fontFamily:"inherit", flexShrink:0 },
+      modalTotalBanner:{ background:"#ff6b9d12", border:"1px solid #ff6b9d30", borderRadius:8, padding:"18px 22px", display:"flex", justifyContent:"space-between", alignItems:"center" },
+      modalTotalLabel:{ fontSize:13, color:"#888", letterSpacing:2 },
+      modalTotalVal:{ fontSize:30, fontWeight:700, color:"#ff6b9d" },
+      toast:{ position:"fixed", bottom:28, right:28, padding:"12px 22px", borderRadius:6, fontSize:14, fontWeight:600, letterSpacing:1, boxShadow:"0 4px 24px #00000080", zIndex:1000 },
+      toastOk:{ background:"#00e5a0", color:"#0a0a0f" },
+      toastWarn:{ background:"#ffd166", color:"#0a0a0f" },
+    };
 
-function ClientiTable({rows, showIngresso}) {
-  return (
-    <div style={S.tableWrap}>
-      <table style={S.table}>
-        <thead>
-          <tr>
-            <Th>#</Th><Th>Nome/Nota</Th><Th>Ingresso</Th>
-            {showIngresso && <Th>€ Ingresso</Th>}
-            <Th>Tempo</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(c=>(
-            <tr key={c.id} style={S.tr}>
-              <td style={{...S.td,...S.idCell}}>#{c.id}</td>
-              <td style={{...S.td,color:"#ccc"}}>{c.nota||"—"}</td>
-              <td style={S.td}>{fmt(c.entrata)}</td>
-              {showIngresso && (
-                <td style={{...S.td,color:"#ffd166",fontWeight:700}}>
-                  {(c.importoIngresso||0)>0?`€ ${c.importoIngresso.toFixed(2)}`:"—"}
-                </td>
-              )}
-              <td style={S.td}><Elapsed from={c.entrata}/></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Elapsed({from}) {
-  const [now,setNow]=useState(Date.now());
-  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(t);},[]);
-  const min=Math.round((now-new Date(from))/60000);
-  if(min<60) return <span style={{color:"#ffd166"}}>{min} min</span>;
-  return <span style={{color:"#ff6b9d"}}>{Math.floor(min/60)}h {min%60}min</span>;
-}
-
-function StatCard({label,value,color,icon,clickable,onClick}) {
-  const [hover,setHover]=useState(false);
-  return (
-    <div
-      style={{
-        ...S.statCard,
-        borderTop:`3px solid ${color}`,
-        cursor:clickable?"pointer":"default",
-        transform:hover&&clickable?"translateY(-3px)":"none",
-        boxShadow:hover&&clickable?`0 8px 24px ${color}30`:"none",
-        transition:"all .2s",
-      }}
-      onClick={clickable?onClick:undefined}
-      onMouseEnter={()=>setHover(true)}
-      onMouseLeave={()=>setHover(false)}
-    >
-      <div style={{fontSize:20,color}}>{icon}</div>
-      <div style={{fontSize:28,fontWeight:700,lineHeight:1,color}}>{value}</div>
-      <div style={{fontSize:12,color:"#555",letterSpacing:2}}>
-        {label}
-        {clickable&&<span style={{color,fontSize:10,marginLeft:6,opacity:.8}}>↗️ clicca</span>}
-      </div>
-    </div>
-  );
-}
-
-function SummaryChip({label,value,accent}) {
-  return (
-    <div style={{...S.summaryChip,...(accent?S.summaryChipAccent:{})}}>
-      <span style={{fontSize:11,color:"#555",letterSpacing:2}}>{label}</span>
-      <span style={{fontSize:20,fontWeight:700,color:"#e8e8f0"}}>{value}</span>
-    </div>
-  );
-}
-function Th({children}) { return <th style={S.th}>{children}</th>; }
-function EmptyState({msg}) { return <div style={S.emptyState}>{msg}</div>; }
-
-// ─── STYLES ───────────────────────────────────────────────────────────────────
-const S = {
-  root:{ minHeight:"100vh", background:"#0a0a0f", color:"#e8e8f0", fontFamily:"'DM Mono','Courier New',monospace", display:"flex", flexDirection:"column" },
-  header:{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 28px", borderBottom:"1px solid #1e1e2e", background:"#0d0d18" },
-  headerLeft:{ display:"flex", alignItems:"center", gap:14 },
-  logo:{ fontSize:32, color:"#00e5a0" },
-  appName:{ fontSize:18, fontWeight:700, letterSpacing:4 },
-  appSub:{ fontSize:11, color:"#555", letterSpacing:2, marginTop:2 },
-  badge:{ display:"flex", alignItems:"center", gap:6, background:"#00e5a015", border:"1px solid #00e5a030", borderRadius:20, padding:"6px 14px" },
-  badgeDot:{ width:8, height:8, borderRadius:"50%", background:"#00e5a0", boxShadow:"0 0 6px #00e5a0", display:"inline-block" },
-  nav:{ display:"flex", background:"#0d0d18", borderBottom:"1px solid #1e1e2e", padding:"0 20px", gap:4 },
-  navBtn:{ background:"none", border:"none", color:"#555", padding:"14px 20px", cursor:"pointer", fontSize:13, letterSpacing:2, fontFamily:"inherit", display:"flex", alignItems:"center", gap:8, borderBottom:"2px solid transparent", transition:"all .2s" },
-  navBtnActive:{ color:"#00e5a0", borderBottom:"2px solid #00e5a0" },
-  main:{ flex:1, padding:"28px", maxWidth:1100, margin:"0 auto", width:"100%", boxSizing:"border-box" },
-  page:{ display:"flex", flexDirection:"column", gap:24 },
-  pageTitle:{ fontSize:22, fontWeight:700, letterSpacing:3, margin:0 },
-  sectionTitle:{ fontSize:13, letterSpacing:3, color:"#555", textTransform:"uppercase" },
-  statGrid:{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))", gap:16 },
-  statCard:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:8, padding:"20px 18px", display:"flex", flexDirection:"column", gap:6 },
-  card:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:8, padding:"28px", display:"flex", flexDirection:"column", gap:14, maxWidth:480 },
-  nextIdBadge:{ background:"#00e5a010", border:"1px solid #00e5a030", borderRadius:4, padding:"10px 16px", fontSize:15, color:"#00e5a0", letterSpacing:1 },
-  label:{ fontSize:12, color:"#666", letterSpacing:2, marginBottom:-4 },
-  inputHint:{ fontSize:11, color:"#444", marginTop:-8 },
-  input:{ background:"#13131f", border:"1px solid #2a2a40", borderRadius:4, color:"#e8e8f0", padding:"11px 14px", fontSize:15, fontFamily:"inherit", outline:"none", width:"100%", boxSizing:"border-box" },
-  btnPrimary:{ background:"#00e5a0", color:"#0a0a0f", border:"none", borderRadius:4, padding:"13px 20px", fontSize:15, fontWeight:700, letterSpacing:2, cursor:"pointer", fontFamily:"inherit", display:"flex", alignItems:"center", gap:10, justifyContent:"center", marginTop:6 },
-  btnDanger:{ background:"#ff6b9d", color:"#0a0a0f", border:"none", borderRadius:4, padding:"13px 20px", fontSize:15, fontWeight:700, letterSpacing:2, cursor:"pointer", fontFamily:"inherit", display:"flex", alignItems:"center", gap:10, justifyContent:"center", marginTop:6 },
-  btnOutline:{ background:"none", border:"1px solid #2a2a40", color:"#aaa", borderRadius:4, padding:"8px 14px", fontSize:12, letterSpacing:1, cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap" },
-  msgBox:{ borderRadius:4, padding:"10px 14px", fontSize:13, border:"1px solid" },
-  msgErr:{ background:"#ff6b9d15", borderColor:"#ff6b9d40", color:"#ff6b9d" },
-  msgWarn:{ background:"#ffd16615", borderColor:"#ffd16640", color:"#ffd166" },
-  preview:{ background:"#13131f", border:"1px solid #2a2a40", borderRadius:6, padding:"16px", display:"flex", flexDirection:"column", gap:8, fontSize:13 },
-  previewId:{ fontSize:20, fontWeight:700, letterSpacing:1 },
-  importiBox:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:4, padding:"12px 14px", display:"flex", flexDirection:"column", gap:10, marginTop:4 },
-  importiRow:{ display:"flex", justifyContent:"space-between", alignItems:"center" },
-  importiLabel:{ fontSize:11, color:"#555", letterSpacing:1 },
-  importiVal:{ fontSize:15, fontWeight:700 },
-  storicoHeader:{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", gap:12 },
-  storicoActions:{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" },
-  summaryRow:{ display:"flex", gap:12, flexWrap:"wrap" },
-  summaryChip:{ background:"#0d0d18", border:"1px solid #1e1e2e", borderRadius:4, padding:"10px 16px", display:"flex", flexDirection:"column", gap:2 },
-  summaryChipAccent:{ background:"#00e5a010", borderColor:"#00e5a030" },
-  tableWrap:{ overflowX:"auto", border:"1px solid #1e1e2e", borderRadius:8, background:"#0d0d18" },
-  table:{ width:"100%", borderCollapse:"collapse", fontSize:13 },
-  th:{ padding:"12px 16px", textAlign:"left", color:"#555", letterSpacing:2, fontSize:11, borderBottom:"1px solid #1e1e2e", fontWeight:500 },
-  tr:{ borderBottom:"1px solid #13131f" },
-  td:{ padding:"11px 16px", color:"#ccc" },
-  idCell:{ fontWeight:700, color:"#e8e8f0", letterSpacing:1 },
-  statoPill:{ borderRadius:20, padding:"3px 10px", fontSize:11, letterSpacing:1 },
-  emptyState:{ textAlign:"center", padding:"48px", color:"#333", letterSpacing:2, fontSize:13 },
-  overlay:{ position:"fixed", inset:0, background:"#000000cc", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, padding:20 },
-  modalBox:{ background:"#0d0d18", border:"1px solid #2a2a40", borderRadius:10, width:"100%", maxWidth:740, maxHeight:"88vh", overflowY:"auto", padding:28, display:"flex", flexDirection:"column", gap:20 },
-  modalHeader:{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" },
-  modalTitle:{ fontSize:20, fontWeight:700, letterSpacing:3, color:"#ff6b9d" },
-  modalSub:{ fontSize:12, color:"#555", marginTop:4, letterSpacing:1 },
-  modalClose:{ background:"none", border:"1px solid #333", color:"#888", borderRadius:4, width:32, height:32, cursor:"pointer", fontSize:14, fontFamily:"inherit", flexShrink:0 },
-  modalTotalBanner:{ background:"#ff6b9d12", border:"1px solid #ff6b9d30", borderRadius:8, padding:"18px 22px", display:"flex", justifyContent:"space-between", alignItems:"center" },
-  modalTotalLabel:{ fontSize:13, color:"#888", letterSpacing:2 },
-  modalTotalVal:{ fontSize:30, fontWeight:700, color:"#ff6b9d" },
-  toast:{ position:"fixed", bottom:28, right:28, padding:"12px 22px", borderRadius:6, fontSize:14, fontWeight:600, letterSpacing:1, boxShadow:"0 4px 24px #00000080", zIndex:1000 },
-  toastOk:{ background:"#00e5a0", color:"#0a0a0f" },
-  toastWarn:{ background:"#ffd166", color:"#0a0a0f" },
-};
+    // Fai partire l'app!
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
